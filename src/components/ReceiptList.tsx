@@ -34,17 +34,8 @@ export const ReceiptList: React.FC<ReceiptListProps> = ({ items, people, onDelet
                 return (
                   <button
                     key={person.id}
-                    className={`sharer-btn ${isActive ? 'active' : ''}`}
+                    className={`sharer-btn sharer-btn-compact ${isActive ? 'active' : 'inactive'}`}
                     onClick={() => onToggleShare(item.id, person.id)}
-                    style={{
-                      fontSize: '0.7rem',
-                      padding: '2px 6px',
-                      opacity: isActive ? 1 : 0.5,
-                      textDecoration: isActive ? 'none' : 'line-through',
-                      backgroundColor: isActive ? 'var(--lidl-blue)' : '#eee',
-                      color: isActive ? 'white' : '#666',
-                      borderColor: isActive ? 'var(--lidl-blue)' : '#ccc'
-                    }}
                   >
                     {isActive ? '✓ ' : ''}{person.name}
                   </button>

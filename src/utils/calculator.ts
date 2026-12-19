@@ -3,7 +3,6 @@ import { Item, Person } from '../types'
 export const calculateTotals = (items: Item[], people: Person[]): Record<string, number> => {
   const totals: Record<string, number> = {}
 
-  // Initialize totals for each person
   people.forEach(person => {
     totals[person.id] = 0
   })

@@ -18,7 +18,6 @@ export const ItemForm: React.FC<ItemFormProps> = ({ people, onAddItem }) => {
 
     onAddItem(name, numericPrice, sharedBy)
 
-    // Reset form but keep sharers
     setName('')
     setPrice('')
   }
@@ -69,15 +68,8 @@ export const ItemForm: React.FC<ItemFormProps> = ({ people, onAddItem }) => {
             <button
               key={person.id}
               type="button"
-              className={`sharer-btn ${isActive ? 'active' : ''}`}
+              className={`sharer-btn ${isActive ? 'active' : 'inactive'}`}
               onClick={() => toggleSharer(person.id)}
-              style={{
-                opacity: isActive ? 1 : 0.5,
-                textDecoration: isActive ? 'none' : 'line-through',
-                backgroundColor: isActive ? 'var(--lidl-blue)' : '#eee',
-                color: isActive ? 'white' : '#666',
-                borderColor: isActive ? 'var(--lidl-blue)' : '#ccc'
-              }}
             >
               {isActive ? '✓ ' : ''}{person.name}
             </button>

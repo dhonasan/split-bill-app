@@ -3,7 +3,6 @@
   --lidl-red: #e3000f;
   --lidl-yellow: #fff000;
   --paper-white: #fdfdfd;
-  --paper-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
   --font-mono: 'Courier New', Courier, monospace;
 }
 
@@ -28,7 +27,6 @@ body {
   padding: 20px 20px 40px 20px;
   box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
   position: relative;
-  /* Zagged edge effect setup could go here but keeping it simple for now */
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -52,17 +50,12 @@ body {
   color: var(--lidl-red);
 }
 
-.lidl-logo-dl {
-  color: var(--lidl-blue);
-}
-
 .receipt-meta {
   text-align: center;
   font-size: 0.8rem;
   margin-bottom: 10px;
 }
 
-/* Form Styles */
 .item-form {
   display: flex;
   flex-direction: column;
@@ -110,6 +103,19 @@ body {
   border-color: var(--lidl-blue);
 }
 
+.sharer-btn.inactive {
+  opacity: 0.5;
+  text-decoration: line-through;
+  background: #eee;
+  color: #666;
+  border-color: #ccc;
+}
+
+.sharer-btn-compact {
+  font-size: 0.7rem;
+  padding: 2px 6px;
+}
+
 .add-btn {
   background: var(--lidl-red);
   color: white;
@@ -121,7 +127,6 @@ body {
   text-transform: uppercase;
 }
 
-/* List Styles */
 .receipt-list {
   list-style: none;
   padding: 0;
@@ -162,7 +167,6 @@ body {
   margin-left: 5px;
 }
 
-/* Totals Styles */
 .totals-section {
   border-top: 2px dashed #333;
   margin-top: 20px;
@@ -187,7 +191,6 @@ body {
   margin-top: 30px;
   text-align: center;
   font-family: 'Libre Barcode 128', cursive;
-  /* Fallback if not loaded */
   font-size: 2rem;
   opacity: 0.7;
 }

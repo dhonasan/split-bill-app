@@ -1,10 +1,20 @@
 import { useState, useMemo } from 'react'
-import Tesseract from 'tesseract.js'
 import { Item, Person } from './types'
 import { ItemForm } from './components/ItemForm'
 import { ReceiptList } from './components/ReceiptList'
 import { calculateTotals, formatCurrency } from './utils/calculator'
+import { DEFAULT_GEMINI_MODEL, scanReceiptWithGemini } from './utils/geminiScanner'
 import './index.css'
+
+const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY?.trim() || ''
+const GEMINI_MODEL = import.meta.env.VITE_GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL
+
+const generateId = () => {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+    return crypto.randomUUID()
+  }
+  return Math.random().toString(36).substring(2, 9)
+}
 
 const INITIAL_PEOPLE: Person[] = [
   { id: 'p1', name: 'Me' },
@@ -53,90 +63,44 @@ function App() {
     }))
   }
 
-  // Simple ID generator that works in all contexts
-  const generateId = () => {
-    if (typeof crypto !== 'undefined' && crypto.randomUUID) {
-      return crypto.randomUUID()
-    }
-    return Math.random().toString(36).substring(2, 9)
-  }
-
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
+    e.target.value = ''
     if (!file) return
+
+    if (!GEMINI_API_KEY) {
+      setDebugText('Missing VITE_GEMINI_API_KEY. Add it to .env.local and restart the dev server.')
+      alert('Missing VITE_GEMINI_API_KEY. Add it to .env.local and restart the dev server.')
+      return
+    }
 
     setIsProcessing(true)
     try {
-      setDebugText('Scanning...')
-      const result = await Tesseract.recognize(file, 'eng', {
-        logger: m => setDebugText(`Status: ${m.status} (${(m.progress * 100).toFixed(0)}%)`)
-      })
-      setDebugText(result.data.text)
-      const lines = result.data.text.split('\n')
-
-      const newItems: Item[] = []
-
-      lines.forEach((line: string) => {
-        try {
-          // Robust parser:
-          // 1. Look for ANY price-like pattern (digits.digits)
-          // 2. Take the LAST match found in the line (usually the line total)
-          // 3. Everything before that is the name
-          const priceRegex = /(-?\s*£?\s*\d+[.,]\d{2})/g
-          const matches = line.match(priceRegex)
-
-          if (matches && matches.length > 0) {
-            const priceStr = matches[matches.length - 1]
-            // Remove currency symbols and spaces before parsing
-            const cleanPriceStr = priceStr.replace(/[£\s]/g, '').replace(',', '.')
-            const price = parseFloat(cleanPriceStr)
-
-            // Find where this price is in the line to extract the name
-            // Use lastIndexOf in case the same price appears earlier (e.g. unit price)
-            const namePart = line.substring(0, line.lastIndexOf(priceStr)).trim()
-
-            // Cleanup name: remove common leading garbage or currency symbols
-            // e.g. "£ Beans" -> "Beans"
-            let name = namePart.replace(/^[^a-zA-Z0-9]+/, '').trim()
-
-            // Cleanup "2 x 0.45" patterns from the end of the name
-            // This matches "2 x £0.45" or "2 x 0.45"
-            name = name.replace(/\d+\s*x\s*£?\s*\d+[.,]\d+\s*$/, '').trim()
-
-            // Cleanup Lidl product codes (e.g. "0083566") from the end of the name
-            name = name.replace(/\d{6,}\s*$/, '').trim()
-
-            if (name && !isNaN(price) && name.length > 2) {
-              // Exclude common receipt keywords
-              if (!/TOTAL|CHANGE|BALANCE|VISA|CARD|NET|VAT/i.test(name)) {
-                // Exclude weight/unit price lines (e.g. "0.704 kg @ £ 0.90/kg")
-                if (!/@|per kg\/lb/i.test(name)) {
-                  newItems.push({
-                    id: generateId(),
-                    name,
-                    price,
-                    sharedBy: [] // Default to no one, or everyone? Let's default to everyone to make it easier
-                  })
-                }
-              }
-            }
-          }
-        } catch (lineErr) {
-          console.warn('Error parsing line:', line, lineErr)
-        }
+      const result = await scanReceiptWithGemini(file, {
+        apiKey: GEMINI_API_KEY,
+        model: GEMINI_MODEL,
+        onStatus: setDebugText,
       })
 
-      if (newItems.length > 0) {
-        // Default sharedBy to all people for scanned items
+      setDebugText(result.rawResponse)
+
+      if (result.items.length > 0) {
         const allIds = people.map(p => p.id)
-        const itemsWithShares = newItems.map(item => ({ ...item, sharedBy: allIds }))
-        setItems(prev => [...prev, ...itemsWithShares])
+        const newItems: Item[] = result.items.map(item => ({
+          id: generateId(),
+          name: item.name,
+          price: item.price,
+          sharedBy: allIds,
+        }))
+        setItems(prev => [...prev, ...newItems])
+      } else {
+        alert('No items were detected on this receipt. Check the debug output below for details.')
       }
-    } catch (err: any) {
-      console.error('OCR Error:', err)
-      // Append error to existing text so we don't lose the scan result
-      setDebugText(prev => `${prev}\n\n=== ERROR ===\n${err.message || JSON.stringify(err)}`)
-      alert('Failed to read receipt. Check the debug output at the bottom for details.')
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : JSON.stringify(err)
+      console.error('Gemini Scan Error:', err)
+      setDebugText(prev => `${prev}\n\n=== ERROR ===\n${message}`)
+      alert(`Failed to read receipt: ${message}`)
     } finally {
       setIsProcessing(false)
     }
@@ -239,7 +203,7 @@ function App() {
 
       {debugText && (
         <details className="debug-section" style={{ marginTop: '20px', textAlign: 'left', fontSize: '0.7rem', border: '1px solid #ccc', padding: '10px' }}>
-          <summary>Debug OCR Output</summary>
+          <summary>Debug AI Scan Output</summary>
           <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
             {debugText}
           </pre>
